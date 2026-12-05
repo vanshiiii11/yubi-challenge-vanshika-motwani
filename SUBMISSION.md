@@ -2,7 +2,7 @@
 
 **Candidate Name:** `Vanshika Motwani`  
 **Institution & Roll Identifier:** `Vellore institute of Technology (23BCE10036)`  
-**GitHub Repository Link:** `https://github.com/vanshiiii11`  
+**GitHub Repository Link:** `https://github.com/vanshiiii11/yubi-challenge-vanshika-motwani`  
 **Target Commit Hash:** `HEAD of main at submission; exact SHA given in the submission email.`
 
 ## 1. Problem Definition

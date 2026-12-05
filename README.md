@@ -8,7 +8,7 @@ Production-grade automated two-sided market-making agent, deterministic event-dr
 make run
 ```
 
-This single command builds the pinned Docker image (`python:3.12.8-slim`), runs the `pytest` + `hypothesis` invariant suite (`27` tests), generates deterministic sample data (`data/sample_market_trace.csv`), runs the fast evaluation on dev seeds (`3000..3009`), ablations, regime breakdown, tournament, and stress suite, and prints the leaderboard table in under 3 minutes.
+This single command builds the pinned Docker image (`python:3.12.8-slim`), runs the `pytest` + `hypothesis` invariant suite (`28` tests), generates deterministic sample data (`data/sample_market_trace.csv`), runs the fast evaluation on dev seeds (`3000..3009`), ablations, regime breakdown, tournament, and stress suite, and prints the leaderboard table in under 3 minutes.
 
 For the full 55-seed dev-range evaluation (`3000..3054`, validation-grade), run:
 
