@@ -9,9 +9,9 @@
 Automated market makers earn bid-ask spread from uninformed flow while facing adverse selection from informed traders, toxic sweeps, and inventory risk across shifting volatility regimes. The objective is a deterministic, latency-aware two-sided market-making agent bounded by hard pre-trade risk controls that preserves risk-adjusted returns and low drawdowns out-of-sample.
 
 ## 2. Solution Approach with Usecase
-**Operator workflow:** (1) Configure venue tick/lot, fees, latency, and risk caps in `configs/`; (2) run `src.cli tune` on isolated `TRAIN` (`1000..1019`) and `VAL` (`2000..2014`) seeds; (3) execute `make run` (Docker build + `pytest` + fast held-out evaluation) or `make full` (`55` held-out `TEST` seeds `3000..3054`); (4) wrap `AdaptiveASAgent` in `ExternalTournamentAdapter` for live tournament play.
+**Operator workflow:** (1) Configure venue tick/lot, fees, latency, and risk caps in `configs/`; (2) run `src.cli tune` on isolated `TRAIN` (`1000..1019`) and `VAL` (`2000..2014`) seeds; (3) execute `make run` (Docker build + `pytest` + fast eval) or `make full`; (4) wrap `AdaptiveASAgent` in `ExternalTournamentAdapter` for live tournament play.
 
-**Key trade-offs:** Tight calm quotes (`±1–2` ticks) maximize noise-flow spread capture but suffer sniping during sweeps. We pair a calm-noise deadzone (`tox <= 0.22`) with aggressive widening/skewing during toxicity spikes, accepting fewer fills in crisis regimes (`11.23` vs `18.76` naive spread capture) to cut drawdown (`3.12` vs `10.71`) and adverse selection (`10.39` vs `16.32`).
+**Key trade-offs:** Tight calm quotes (`±1–2` ticks) maximize noise-flow spread capture but suffer sniping during sweeps. We pair a calm-noise deadzone (`tox <= 0.22`) with aggressive widening/skewing during toxicity spikes, accepting fewer fills (`11.09` vs `17.51` naive spread capture) to cut drawdown (`3.60` vs `11.28`) and adverse selection (`10.52` vs `14.67`).
 
 ## 3. User Interface Design
 A deterministic CLI (`src.cli`) prints reproducibility metadata (Python, CPU, seed splits, SHA-256 config hash), formatted ASCII leaderboard tables (rank, `PnL Mean±Std`, Sharpe, MaxDD, SpreadCapture, AdverseSelection, InventoryPnL, p99 decision latency), head-to-head pairings, and stress breakdowns, while persisting `reports/*.json` and `data/sample_market_trace.csv`.
@@ -25,15 +25,15 @@ A deterministic CLI (`src.cli`) prints reproducibility metadata (Python, CPU, se
 `RiskManager` (`src/risk/`) enforces hard caps between strategy and gateway: `max_abs_inventory` (including open + in-flight pending orders), `max_notional`, `max_order_size`, `max_open_orders`, sliding 1s `max_message_rate`, `price_band` / non-crossed guard, and a `max_drawdown` kill-switch that cancels all and flattens to zero. `19` pytest + Hypothesis tests prove book conservation, no double-fills, exact cash/inventory reconciliation, cross-platform determinism, 10-sigma jumps, flash crashes, vanishing liquidity, stale feeds, and STP.
 
 ## 6. Empirical Benchmarks & Performance Metrics
-**Environment:** Python `3.12.13` (macOS arm64, 10 CPUs) for 55-seed full run (`config_hash=96c32f3dc6ca`); Docker `python:3.12.8-slim` (Linux aarch64) verified bit-identical (`make run` in `2m14s` cold build). **Assumptions:** `tick=0.01`, `lot=1`, maker rebate `-0.2 bps`, taker fee `1.5 bps`, `anchor_half_spread=3` ticks, `max_inv=20`, strictly disjoint `TRAIN(1000..1019)` / `VAL(2000..2014)` / `TEST(3000..3054)`.
+**Environment:** Python `3.12.13` (macOS arm64, 10 CPUs) for 55-seed fresh run (`config_hash=96c32f3dc6ca`); Docker `python:3.12.8-slim` (Linux aarch64) verified bit-identical (`make run` in `35s`). **Data hygiene:** `TRAIN(1000..1019)` and `VAL(2000..2014)` were used for tuning; seeds `3000..3054` were used during development and are therefore validation-grade, not clean test data. All metrics below come from a single untouched run on fresh seeds **`4000..4054`** (`tick=0.01`, `lot=1`, maker `-0.2 bps`, taker `1.5 bps`, `max_inv=20`).
 
-- **55-Seed Held-Out Ablation (`TEST=3000..3054`):**
-  - `Naive Fixed Spread`: PnL `+1.57±12.84`, Sharpe `0.89`, MaxDD `10.71`, AdvSel `16.32`.
-  - `A-S (No Toxicity/Regime)`: PnL `-1.13±7.02`, Sharpe `0.59`, MaxDD `5.95`, AdvSel `15.91`.
-  - `Adaptive A-S (Full)`: **PnL `+1.65±3.86` (95% CI `[+0.60, +2.62]`)**, **Sharpe `1.10`**, **MaxDD `3.12`**, **AdvSel `10.39`**.
-- **Regimes (15 seeds each):** Calm `+5.31±2.07` (Sharpe `4.27`), Volatile `-1.66±2.16`, Crisis `-9.61±5.61`, Toxic-Heavy `-0.26±2.61`.
-- **20-Seed Shared-Book Tournament:** `Adaptive A-S` achieved lowest MaxDD (`3.65`) and lowest PnL std (`3.78`), placing 5th on raw PnL (`-0.99`, Sharpe `0.20`) behind `legacy_v1` (`+2.27`), `aggressive_undercutter` (`+2.13`), `inv_skew` (`+1.87`), and `naive_fixed` (`+0.74`), while beating `legacy_v1` head-to-head (`+2.42` vs `-0.05`).
-- **Latency & Throughput:** `55,609 events/sec` single-agent (`33,915` 5-agent tournament); decision latency `p50=10.0µs`, `p95=23.2µs`, `p99=26.9µs`.
+- **55-Seed Fresh Ablation (`4000..4054`):**
+  - `Naive Fixed Spread`: PnL `+1.16±11.09`, Sharpe `0.69`, MaxDD `11.28`, AdvSel `14.67`.
+  - `A-S (No Toxicity/Regime)`: PnL `-0.77±6.27`, Sharpe `0.52`, MaxDD `5.95`, AdvSel `15.86`.
+  - `Adaptive A-S (Full)`: **PnL `+0.85±3.25` (95% CI `[-0.01, +1.71]`)**, **Sharpe `0.75`**, **MaxDD `3.60`**, **AdvSel `10.52`**.
+- **Regimes (15 fresh seeds each):** Calm `+4.76±2.69` (Sharpe `3.77`), Volatile `-2.28±3.73`, Crisis `-6.20±4.30`, Toxic-Heavy `-1.64±2.47`.
+- **20-Seed Fresh Shared-Book Tournament (`4000..4019`):** `Adaptive A-S` achieved lowest MaxDD (`4.10`) and lowest PnL std (`2.68`), placing 4th on raw PnL (`-1.05`, Sharpe `-0.03`) behind `aggressive_undercutter` (`+1.31`), `inv_skew` (`+0.38`), and `legacy_v1` (`-0.25`), ahead of `naive_fixed` (`-1.56`), while beating `legacy_v1` (`+2.57` vs `-1.06`) and `inv_skew` (`+1.62` vs `-4.08`) head-to-head.
+- **Latency & Throughput:** `55,511 events/sec` single-agent (`34,173` 5-agent tournament); decision latency `p50=10.0µs`, `p95=23.2µs`, `p99=26.9µs`.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 At 10x throughput (`~550k events/sec`), Python object allocation (`BookSnapshot` tuples), `heapq` scheduling, and O(L) list level deletion become bottlenecks. Remediation: migrate hot matching/estimator loops to Cython/C++ or ring-buffered NumPy structs, emit delta updates rather than full L2 snapshots, and co-locate strategy/risk in one lock-free process.
