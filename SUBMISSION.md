@@ -3,7 +3,7 @@
 **Candidate Name:** `Vanshika Motwani`  
 **Institution & Roll Identifier:** `Vellore institute of Technology (23BCE10036)`  
 **GitHub Repository Link:** `https://github.com/vanshiiii11/yubi-challenge-vanshika-motwani`  
-**Target Commit Hash:** `HEAD of main at submission; exact SHA given in the submission email.`
+**Target Commit Hash:** `337ca9f2bd9221696860fd7cf97254ef309b3e17`
 
 ## 1. Problem Definition
 Automated market makers earn bid-ask spread from uninformed flow while facing adverse selection, toxic sweeps, and inventory risk across shifting volatility regimes. The goal is a deterministic, latency-aware two-sided agent bounded by hard pre-trade risk controls.
