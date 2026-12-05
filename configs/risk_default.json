@@ -1,0 +1,10 @@
+{
+  "max_abs_inventory_lots": 20,
+  "max_notional": 3000.0,
+  "max_order_size_lots": 5,
+  "max_open_orders": 8,
+  "max_message_rate_per_sec": 40,
+  "max_drawdown": 60.0,
+  "price_band_bps": 150.0,
+  "flatten_on_kill_switch": true
+}
