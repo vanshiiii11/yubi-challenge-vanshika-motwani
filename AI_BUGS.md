@@ -72,3 +72,9 @@ Running log of real bugs, subtle design assumptions, and failures encountered an
 
 
 
+
+### Bug 13: Resilience pass altered strategy behavior on one-sided books
+- **What**: The resilience pass moved the one-sided/empty-book guard in `AdaptiveASAgent.on_book_update` before updating `_last_snapshot`, `_last_book_time`, and `tox_mon.on_book_update(snapshot)`.
+- **Symptom**: Seeds `4000..4054` gave `Adaptive A-S` mean PnL `+0.85` (`d0bc1b2`) vs `+0.97` (`1a6d69f`).
+- **Diagnosis**: Ran each commit on macOS native and Docker, found bit-identical results per commit across platforms but different results between commits, then narrowed it with `git diff`.
+- **Fix**: Kept the new ordering as intended safe degradation, documented it, and added a pinning test (`test_one_sided_and_empty_book_pin_no_quotes_and_no_state_update`).

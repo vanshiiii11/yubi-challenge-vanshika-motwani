@@ -151,3 +151,65 @@ def test_agent_degrades_safely_on_malformed_or_missing_data() -> None:
     assert agent.on_trade(TradeEvent(0.3, 1, 100, float("nan"), 1, Side.BUY)) == []
     assert agent.on_fill(FillEvent(0.3, 1, "c1", Side.BUY, 100, -1.0, 1, 0, 0.0, True, 100.0)) == []
     assert agent.on_timer(float("nan")) == []
+
+
+def test_one_sided_and_empty_book_pin_no_quotes_and_no_state_update() -> None:
+    agent = AdaptiveASAgent("pin", AgentConfig())
+    agent.reset(seed=1)
+
+    good = BookSnapshot(
+        timestamp=1.0,
+        sequence_id=1,
+        tick_size=0.01,
+        lot_size=1.0,
+        best_bid_ticks=9998,
+        best_ask_ticks=10002,
+        best_bid=99.98,
+        best_ask=100.02,
+        mid_price=100.00,
+        spread_ticks=4,
+        bid_levels=(BookLevel(9998, 99.98, 5, 1),),
+        ask_levels=(BookLevel(10002, 100.02, 5, 1),),
+    )
+    acts0 = agent.on_book_update(good)
+    assert any(isinstance(a, OrderIntent) for a in acts0)
+    prev_book_time = agent._last_book_time
+    prev_ofi = agent.tox_mon.ofi_ewma
+
+    # One-sided book: places no quotes, pulls existing, does not update _last_book_time or tox_mon
+    one_sided = BookSnapshot(
+        timestamp=2.0,
+        sequence_id=2,
+        tick_size=0.01,
+        lot_size=1.0,
+        best_bid_ticks=9998,
+        best_ask_ticks=None,
+        best_bid=99.98,
+        best_ask=None,
+        mid_price=None,
+        spread_ticks=None,
+        bid_levels=(BookLevel(9998, 99.98, 8, 1),),
+        ask_levels=(),
+    )
+    acts1 = agent.on_book_update(one_sided)
+    assert not any(isinstance(a, OrderIntent) for a in acts1)
+    assert agent._last_book_time == prev_book_time
+    assert agent.tox_mon.ofi_ewma == prev_ofi
+
+    # Empty book: places no quotes, does not update _last_book_time or tox_mon
+    empty = BookSnapshot(
+        timestamp=3.0,
+        sequence_id=3,
+        tick_size=0.01,
+        lot_size=1.0,
+        best_bid_ticks=None,
+        best_ask_ticks=None,
+        best_bid=None,
+        best_ask=None,
+        mid_price=None,
+        spread_ticks=None,
+    )
+    acts2 = agent.on_book_update(empty)
+    assert not any(isinstance(a, OrderIntent) for a in acts2)
+    assert agent._last_book_time == prev_book_time
+    assert agent.tox_mon.ofi_ewma == prev_ofi
