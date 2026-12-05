@@ -131,7 +131,7 @@ class ExternalTournamentAdapter(ABC):
         risk_manager: RiskManager,
         tick_size: float,
         lot_size: float,
-        send_fn: Callable[[Any], None],
+        send_fn: Callable[[Any], None] | None = None,
     ) -> None:
         self.agent = agent
         self.risk_manager = risk_manager
@@ -140,6 +140,21 @@ class ExternalTournamentAdapter(ABC):
         self.send_fn = send_fn
         self.account = AgentAccountState(trader_id=agent.agent_id)
         self._last_snapshot: BookSnapshot | None = None
+
+    def step(self, snapshot: BookSnapshot) -> list[AgentAction]:
+        """Poll-style synchronous step: feed a normalized ``BookSnapshot`` and return risk-filtered actions."""
+        if snapshot is None:
+            return []
+        self._last_snapshot = snapshot
+        raw_actions = self.agent.on_book_update(snapshot)
+        return self.risk_manager.evaluate_actions(
+            timestamp=snapshot.timestamp,
+            actions=raw_actions,
+            account=self.account,
+            snapshot=self._last_snapshot,
+            tick_size=self.tick_size,
+            lot_size=self.lot_size,
+        )
 
     @abstractmethod
     def decode_book_message(self, raw_msg: Any) -> BookSnapshot:
@@ -186,5 +201,7 @@ class ExternalTournamentAdapter(ABC):
             tick_size=self.tick_size,
             lot_size=self.lot_size,
         )
+        if self.send_fn is None:
+            return
         for action in safe_actions:
             self.send_fn(self.encode_action(action))

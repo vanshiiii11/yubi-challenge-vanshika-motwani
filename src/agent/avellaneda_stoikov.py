@@ -37,6 +37,12 @@ class AdaptiveASAgent(_QuoteManagerMixin, MarketMakerAgent):
 
         self._init_quote_state()
         self._duration_sec: float = 120.0
+        self._tick_size: float = 0.01
+        self._lot_size: float = 1.0
+        self._maker_fee_bps: float = 0.0
+        self._taker_fee_bps: float = 0.0
+        self._agent_latency_sec: float = 0.0
+        self._feed_latency_sec: float = 0.0
         self._cooldown_until: float = -1.0
         self._last_book_time: float | None = None
         self._current_regime: Regime = Regime.CALM
@@ -55,6 +61,18 @@ class AdaptiveASAgent(_QuoteManagerMixin, MarketMakerAgent):
         if context:
             if "duration_sec" in context:
                 self._duration_sec = float(context["duration_sec"])
+            if "tick_size" in context:
+                self._tick_size = float(context["tick_size"])
+            if "lot_size" in context:
+                self._lot_size = float(context["lot_size"])
+            if "maker_fee_bps" in context:
+                self._maker_fee_bps = float(context["maker_fee_bps"])
+            if "taker_fee_bps" in context:
+                self._taker_fee_bps = float(context["taker_fee_bps"])
+            if "agent_latency_sec" in context:
+                self._agent_latency_sec = float(context["agent_latency_sec"])
+            if "feed_latency_sec" in context:
+                self._feed_latency_sec = float(context["feed_latency_sec"])
             if "max_abs_inventory_lots" in context:
                 self.config = self.config.model_copy(
                     update={"max_abs_inventory_lots": int(context["max_abs_inventory_lots"])}
@@ -64,8 +82,10 @@ class AdaptiveASAgent(_QuoteManagerMixin, MarketMakerAgent):
         self._handle_ack_base(ack)
 
     def on_fill(self, fill: FillEvent) -> list[AgentAction]:
+        if fill is None or not math.isfinite(fill.price) or fill.price <= 0 or fill.qty_lots <= 0:
+            return []
         self._handle_fill_base(fill)
-        tick_size = self._last_snapshot.tick_size if self._last_snapshot is not None else 0.01
+        tick_size = self._last_snapshot.tick_size if self._last_snapshot is not None else self._tick_size
         self.kappa_est.on_fill(fill, tick_size)
         self.tox_mon.on_fill(fill)
         if self._last_snapshot is not None:
@@ -73,6 +93,8 @@ class AdaptiveASAgent(_QuoteManagerMixin, MarketMakerAgent):
         return []
 
     def on_trade(self, trade: TradeEvent) -> list[AgentAction]:
+        if trade is None or not math.isfinite(trade.price) or trade.price <= 0 or trade.qty_lots <= 0:
+            return []
         self.tox_mon.on_trade(trade)
         # React immediately if trade pushed toxicity above pull threshold
         if self.config.enable_toxicity and self._last_snapshot is not None:
@@ -82,6 +104,8 @@ class AdaptiveASAgent(_QuoteManagerMixin, MarketMakerAgent):
         return []
 
     def on_timer(self, timestamp: float) -> list[AgentAction]:
+        if not math.isfinite(timestamp):
+            return self._pull_all("malformed_timestamp")
         if self._last_snapshot is None:
             return []
         # Stale / frozen feed protection
@@ -94,12 +118,32 @@ class AdaptiveASAgent(_QuoteManagerMixin, MarketMakerAgent):
         return self._compute_quotes(self._last_snapshot, timestamp, force=False)
 
     def on_book_update(self, snapshot: BookSnapshot) -> list[AgentAction]:
+        if (
+            snapshot is None
+            or not math.isfinite(snapshot.timestamp)
+            or not math.isfinite(snapshot.tick_size)
+            or snapshot.tick_size <= 0.0
+            or not math.isfinite(snapshot.lot_size)
+            or snapshot.lot_size <= 0.0
+        ):
+            return self._pull_all("malformed_snapshot")
+
+        if (
+            not snapshot.is_two_sided
+            or snapshot.mid_price is None
+            or not math.isfinite(snapshot.mid_price)
+            or snapshot.mid_price <= 0.0
+            or (
+                snapshot.best_bid_ticks is not None
+                and snapshot.best_ask_ticks is not None
+                and snapshot.best_bid_ticks >= snapshot.best_ask_ticks
+            )
+        ):
+            return self._pull_all("one_sided_empty_or_crossed_book")
+
         self._last_snapshot = snapshot
         self._last_book_time = snapshot.timestamp
         self.tox_mon.on_book_update(snapshot)
-
-        if not snapshot.is_two_sided or snapshot.mid_price is None:
-            return self._pull_all("one_sided_or_empty_book")
 
         _, jump = self.vol_est.update(snapshot.timestamp, snapshot.mid_price)
         if jump and self.config.enable_anti_gaming:
