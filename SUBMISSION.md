@@ -39,8 +39,8 @@ A deterministic CLI (`src.cli`) prints reproducibility metadata (Python, CPU, se
 The agent's edge is drawdown and adverse-selection control, not guaranteed profit; the 55-seed PnL 95% CI sits close to zero (`[+0.11, +1.81]`), and a 1-tick aggressive calm experiment on `4000..4019` failed (`-1.92±4.56`) because 1-tick quotes earn ~1 tick per fill against informed flow moving 2–4 ticks. Both simulator and agent were written with AI assistance, informed traders peek a fixed `0.9s` ahead, and the real tournament API/ranking rule were unavailable (`ExternalTournamentAdapter` is designed to be swapped). At 10x throughput, Python object allocation and `heapq` become bottlenecks, remediable via Cython/C++ matching and delta snapshots.
 
 ## 8. AI Assistance Audit Log
-**Tools used:** Antigravity AI assistant for architecture, implementation, tests, and diagnostics.  
+**Tools:** Antigravity AI assistant.  
 **Real AI-introduced flaws diagnosed and fixed (`AI_BUGS.md`):**
-1. *`kappa` unit mismatch:* `kappa=1.8` (per-tick) in a dollar-denominated A-S formula caused a `53.9`-tick half-spread and zero calm fills; fixed to `1/dollar` (`kappa=260.0`).
-2. *Orphan-order leak on rejected cancels:* `_sync_side` overwrote `_active_bid` before `RiskManager` evaluated `CancelIntent`; when rate-limited, `on_cancel_rejected` saw non-None `_active_bid`, leaving 8 orphan orders (`3,105` `max_open_orders` rejections on seed `3000`). Fixed via `_orphan_cancels` retry queue and sliding-window budget.
+1. *`kappa` unit mismatch:* `kappa=1.8` (per-tick) in a dollar A-S formula caused a `53.9`-tick half-spread and zero calm fills; fixed to `1/dollar` (`kappa=260.0`).
+2. *Orphan-order leak:* `_sync_side` overwrote `_active_bid` before `RiskManager` evaluated `CancelIntent`; when rate-limited, `on_cancel_rejected` saw non-None `_active_bid`, leaving 8 orphan orders (`3,105` `max_open_orders` rejections on seed `3000`). Fixed via `_orphan_cancels` retry queue and sliding-window budget.
 3. *Markout deadlock:* `ewma_markout_ticks` only updated on matured fills, locking quotes behind Anchor after one bad fill; fixed via exponential wall-clock decay.
