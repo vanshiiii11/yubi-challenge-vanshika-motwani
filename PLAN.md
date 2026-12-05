@@ -9,7 +9,7 @@
 | M3 | Hard Risk Layer | `src/risk/` (position, notional, size, open orders, rate limit, drawdown kill switch, price band), tests | Done |
 | M4 | Baseline & Opponent Agents | `src/agent/baselines.py` (Naive, InvSkew, AggressiveUndercutter, LegacyV1) | Done |
 | M5 | Adaptive A-S + Toxicity + Regime | `src/agent/estimators.py`, `src/agent/avellaneda_stoikov.py`, anti-gaming & markout feedback | Done |
-| M6 | Evaluation, Tournament & Tuning | `src/eval/`, `src/tune/` (strict TRAIN/VAL/TEST seed splits), ablations, stress tests, benchmarks | Done |
+| M6 | Evaluation, Tournament & Tuning | `src/eval/`, `src/tune/` (`TRAIN`/`VAL`, `DEV` 3000..3054 validation-grade, `FRESH_TEST` 4000..4054), ablations, stress tests, benchmarks | Done |
 | M7 | Packaging & Verification | `Dockerfile`, `Makefile`, `make run` (<3 min), clean-clone Docker build (`--no-cache`) | Done |
 | M8 | Final Documentation | `README.md`, `SUBMISSION.md` (<=800 words), `DEFENSE_NOTES.md`, final `AI_BUGS.md` | Done |
 

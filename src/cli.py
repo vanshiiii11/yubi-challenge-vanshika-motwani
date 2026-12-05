@@ -22,7 +22,7 @@ from src.eval.runner import (
 from src.risk.config import RiskConfig
 from src.sim.config import SimConfig
 from src.sim.engine import ExchangeSimulator
-from src.tune.search import TEST_SEEDS, TRAIN_SEEDS, VAL_SEEDS, tune_agent
+from src.tune.search import DEV_SEEDS, FRESH_TEST_SEEDS, TRAIN_SEEDS, VAL_SEEDS, tune_agent
 
 
 def load_configs(
@@ -77,8 +77,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Adversarial Market-Making Agent CLI")
     parser.add_argument(
         "mode",
-        choices=["fast", "full", "tune", "sample"],
-        help="Execution mode: fast (make run), full (make full), tune, or sample.",
+        choices=["fast", "full", "fresh", "tune", "sample"],
+        help="Execution mode: fast (make run), full (dev range), fresh (clean 4000..4054), tune, or sample.",
     )
     parser.add_argument("--sim-config", type=Path, default=Path("configs/sim_default.json"))
     parser.add_argument("--agent-config", type=Path, default=Path("configs/tuned_agent.json"))
@@ -108,10 +108,28 @@ def main() -> None:
         return
 
     is_full = args.mode == "full"
-    eval_seeds = TEST_SEEDS if is_full else TEST_SEEDS[:10]
-    regime_seeds = TEST_SEEDS[:15] if is_full else TEST_SEEDS[:4]
-    tourney_seeds = TEST_SEEDS[:20] if is_full else TEST_SEEDS[:6]
-    stress_seeds = TEST_SEEDS[:15] if is_full else TEST_SEEDS[:4]
+    is_fresh = args.mode == "fresh"
+    if is_fresh:
+        eval_seeds = FRESH_TEST_SEEDS
+        regime_seeds = FRESH_TEST_SEEDS[:15]
+        tourney_seeds = FRESH_TEST_SEEDS[:20]
+        stress_seeds = FRESH_TEST_SEEDS[:15]
+        seed_label = f"FRESH_TEST={eval_seeds[0]}..{eval_seeds[-1]} (n={len(eval_seeds)})"
+        report_name = "fresh_eval_report.json"
+    elif is_full:
+        eval_seeds = DEV_SEEDS
+        regime_seeds = DEV_SEEDS[:15]
+        tourney_seeds = DEV_SEEDS[:20]
+        stress_seeds = DEV_SEEDS[:15]
+        seed_label = f"DEV_VAL={eval_seeds[0]}..{eval_seeds[-1]} (n={len(eval_seeds)})"
+        report_name = "dev_eval_report.json"
+    else:
+        eval_seeds = DEV_SEEDS[:10]
+        regime_seeds = DEV_SEEDS[:4]
+        tourney_seeds = DEV_SEEDS[:6]
+        stress_seeds = DEV_SEEDS[:4]
+        seed_label = f"DEV_FAST={eval_seeds[0]}..{eval_seeds[-1]} (n={len(eval_seeds)})"
+        report_name = "fast_eval_report.json"
 
     meta = environment_metadata(
         sim_cfg,
@@ -120,7 +138,7 @@ def main() -> None:
         seed_summary=(
             f"TRAIN={TRAIN_SEEDS[0]}..{TRAIN_SEEDS[-1]}, "
             f"VAL={VAL_SEEDS[0]}..{VAL_SEEDS[-1]}, "
-            f"TEST_EVAL={eval_seeds[0]}..{eval_seeds[-1]} (n={len(eval_seeds)})"
+            f"{seed_label}"
         ),
     )
     print("\n=== ENVIRONMENT & REPRODUCIBILITY ===")
@@ -181,7 +199,6 @@ def main() -> None:
     # Persist structured report
     reports_dir = Path("reports")
     reports_dir.mkdir(parents=True, exist_ok=True)
-    report_name = "full_eval_report.json" if is_full else "fast_eval_report.json"
     report_payload = {
         "environment": meta,
         "throughput_single_events_per_sec": single_eps_sec,

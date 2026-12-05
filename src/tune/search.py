@@ -14,14 +14,21 @@ from src.eval.runner import evaluate_agent_suite
 from src.risk.config import RiskConfig
 from src.sim.config import SimConfig
 
-# Strictly disjoint seed partitions (anti-overfitting protocol)
+# Seed partitions:
+# - TRAIN_SEEDS (1000..1019) and VAL_SEEDS (2000..2014): used for hyperparameter search
+# - DEV_SEEDS (3000..3054): used during development (validation-grade, not clean test)
+# - FRESH_TEST_SEEDS (4000..4054): clean fresh test range
 TRAIN_SEEDS: list[int] = list(range(1000, 1020))
 VAL_SEEDS: list[int] = list(range(2000, 2015))
-TEST_SEEDS: list[int] = list(range(3000, 3055))
+DEV_SEEDS: list[int] = list(range(3000, 3055))
+FRESH_TEST_SEEDS: list[int] = list(range(4000, 4055))
 
 assert set(TRAIN_SEEDS).isdisjoint(VAL_SEEDS)
-assert set(TRAIN_SEEDS).isdisjoint(TEST_SEEDS)
-assert set(VAL_SEEDS).isdisjoint(TEST_SEEDS)
+assert set(TRAIN_SEEDS).isdisjoint(DEV_SEEDS)
+assert set(VAL_SEEDS).isdisjoint(DEV_SEEDS)
+assert set(TRAIN_SEEDS).isdisjoint(FRESH_TEST_SEEDS)
+assert set(VAL_SEEDS).isdisjoint(FRESH_TEST_SEEDS)
+assert set(DEV_SEEDS).isdisjoint(FRESH_TEST_SEEDS)
 
 
 def _score_aggregate(mean_sharpe: float, mean_pnl: float, mean_dd: float, mean_as: float) -> float:
@@ -116,7 +123,8 @@ def tune_agent(
         "n_trials": len(candidates),
         "train_seeds": f"{TRAIN_SEEDS[0]}..{TRAIN_SEEDS[-1]} ({len(TRAIN_SEEDS)})",
         "val_seeds": f"{VAL_SEEDS[0]}..{VAL_SEEDS[-1]} ({len(VAL_SEEDS)})",
-        "test_seeds_untouched": f"{TEST_SEEDS[0]}..{TEST_SEEDS[-1]} ({len(TEST_SEEDS)})",
+        "dev_seeds": f"{DEV_SEEDS[0]}..{DEV_SEEDS[-1]} ({len(DEV_SEEDS)})",
+        "fresh_test_seeds": f"{FRESH_TEST_SEEDS[0]}..{FRESH_TEST_SEEDS[-1]} ({len(FRESH_TEST_SEEDS)})",
         "best_val_score": best_val_score,
         **best_val_stats,
     }

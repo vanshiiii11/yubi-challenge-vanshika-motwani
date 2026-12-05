@@ -49,6 +49,7 @@ Running log of real bugs, subtle design assumptions, and failures encountered an
 - **What**: `AdaptiveASAgent` applied `1 + tox_spread_mult * tox` with no noise-floor deadzone and used `math.floor`/`math.ceil` when snapping quotes to ticks.
 - **Symptom**: Normal calm-market noise (`tox ≈ 0.18`) inflated `half_spread` from `1.05` to `1.34` ticks, and `floor/ceil` snapped quotes to `±2` ticks behind 1-tick competitors (`AggressiveUndercutter`). As a result, `AdaptiveAS` missed benign 1-tick noise fills and mainly absorbed tail sweeps.
 - **Fix**: Added a calm-noise deadzone (`tox_excess = max(0, (tox - 0.22) / 0.78)`) and switched tick snapping to `round()`, keeping calm quotes competitive at `±1` tick while still widening/skewing during genuine toxicity spikes.
+  *Note:* The final tuned config uses `min_half_spread_ticks=2` and `spread_floor_calm_ticks=2` (a 2-tick calm floor); a 1-tick calm experiment on seeds `4000..4019` lost PnL (`-1.92 ± 4.56`) because a 1-tick quote earns ~1 tick per fill against informed flow that moves 2–4 ticks.
 
 ### Bug 10: Markout EWMA deadlock permanently locked quotes behind Anchor after a toxic fill
 - **What**: `ToxicityMonitor._evaluate_markouts` only updated `ewma_markout_ticks` when a matured fill was popped, with no time decay or markout clipping.

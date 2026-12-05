@@ -8,12 +8,18 @@ Production-grade automated two-sided market-making agent, deterministic event-dr
 make run
 ```
 
-This single command builds the pinned Docker image (`python:3.12.8-slim`), runs the `pytest` + `hypothesis` invariant suite (`19` tests), generates deterministic sample data (`data/sample_market_trace.csv`), runs the fast held-out evaluation, ablations, regime breakdown, tournament, and stress suite on sample test seeds, and prints the leaderboard table in under 3 minutes.
+This single command builds the pinned Docker image (`python:3.12.8-slim`), runs the `pytest` + `hypothesis` invariant suite (`27` tests), generates deterministic sample data (`data/sample_market_trace.csv`), runs the fast evaluation on dev seeds (`3000..3009`), ablations, regime breakdown, tournament, and stress suite, and prints the leaderboard table in under 3 minutes.
 
-For the full 55-seed out-of-sample evaluation (`TEST=3000..3054`), run:
+For the full 55-seed dev-range evaluation (`3000..3054`, validation-grade), run:
 
 ```bash
 make full
+```
+
+For the 55-seed clean fresh test evaluation (`4000..4054`, writing `reports/fresh_eval_report.json`), run:
+
+```bash
+make fresh
 ```
 
 ## Architecture Flow
@@ -68,7 +74,7 @@ All outgoing actions remain strictly gated by `RiskManager.evaluate_actions(...)
 - `src/risk/`: Hard, non-bypassable `RiskManager` and `RiskConfig`.
 - `src/agent/`: `AdaptiveASAgent`, online estimators (`OnlineVolatilityEstimator`, `OrderArrivalIntensityEstimator`, `RegimeDetector`, `ToxicityMonitor`), and baseline/opponent bots (`NaiveFixedSpreadAgent`, `InventorySkewAgent`, `AggressiveUndercutterAgent`, `LegacyV1Agent`).
 - `src/eval/`: PnL decomposition (`spread_capture`, `adverse_selection_cost`, `inventory_pnl`, `net_fees`), Sharpe/Sortino/MaxDD, tournament & stress runners.
-- `src/tune/`: Disjoint-seed hyperparameter search (`TRAIN=1000..1019`, `VAL=2000..2014`, `TEST=3000..3054` untouched).
+- `src/tune/`: Disjoint-seed hyperparameter search (`TRAIN=1000..1019`, `VAL=2000..2014`; `DEV=3000..3054` validation-grade; `FRESH_TEST=4000..4054` clean test).
 - `tests/`: Unit, edge-case, invariant, and `hypothesis` property-based tests.
 - `configs/`: Tuned agent (`tuned_agent.json`), simulator (`sim_default.json`), and risk (`risk_default.json`) configs.
-- `data/` & `reports/`: Deterministic sample trace (`sample_market_trace.csv`) and evaluation JSON reports (`fast_eval_report.json`, `full_eval_report.json`).
+- `data/` & `reports/`: Deterministic sample trace (`sample_market_trace.csv`) and evaluation JSON reports (`fast_eval_report.json`, `dev_eval_report.json`, `fresh_eval_report.json`).

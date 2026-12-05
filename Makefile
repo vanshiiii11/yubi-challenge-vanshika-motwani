@@ -1,6 +1,6 @@
 IMAGE := yubi-mm-agent:latest
 
-.PHONY: run full tune test local-run local-full clean
+.PHONY: run full fresh tune test local-run local-full clean
 
 run:
 	docker build -t $(IMAGE) .
@@ -9,6 +9,10 @@ run:
 full:
 	docker build -t $(IMAGE) .
 	docker run --rm $(IMAGE) sh -c "pytest -q tests/ && python -m src.cli full"
+
+fresh:
+	docker build -t $(IMAGE) .
+	docker run --rm -v "$(PWD)/reports:/app/reports" $(IMAGE) sh -c "pytest -q tests/ && python -m src.cli fresh"
 
 tune:
 	docker build -t $(IMAGE) .
